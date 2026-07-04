@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบรายงานการใช้สื่อการสอน</title>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-card">
+            <div class="login-header">
+                <i class="fa-solid fa-photo-film logo-icon"></i>
+                <h2>เข้าสู่ระบบรายงานสื่อ</h2>
+            </div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">ชื่อผู้ใช้งาน (Username)</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">รหัสผ่าน (Password)</label>
+                    <div style="position: relative;">
+                        <input type="password" id="password" name="password" required style="padding-right: 40px;">
+                        <i class="fa-solid fa-eye-slash" id="togglePassword" style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #6B7280;"></i>
+                    </div>
+                </div>
+                <p id="loginError" class="error-msg" style="display: none;"></p>
+                <button type="submit" class="btn-primary" id="loginBtn">เข้าสู่ระบบ</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div class="app-container" id="appContainer" style="display: none;">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <i class="fa-solid fa-photo-film logo-icon"></i>
+                <h2>ระบบรายงานสื่อ</h2>
+            </div>
+            <ul class="nav-links">
+                <li class="active" data-target="dashboard-view">
+                    <i class="fa-solid fa-chart-pie"></i> แดชบอร์ด
+                </li>
+                <li data-target="form-view">
+                    <i class="fa-solid fa-plus-circle"></i> บันทึกการใช้สื่อ
+                </li>
+                <li data-target="history-view">
+                    <i class="fa-solid fa-clock-rotate-left"></i> ประวัติการใช้งาน
+                </li>
+                <!-- Admin Only Menu -->
+                <li id="nav-users" data-target="users-view" style="display: none;">
+                    <i class="fa-solid fa-users-gear"></i> จัดการผู้ใช้งาน
+                </li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1 id="page-title">แดชบอร์ด</h1>
+                <div class="user-profile">
+                    <img id="userAvatar" src="https://ui-avatars.com/api/?name=User&background=4F46E5&color=fff" alt="User">
+                    <div>
+                        <span id="displayUserName">ผู้ใช้งาน</span>
+                        <small id="displayUserRole" style="display: block; color: #6B7280; font-size: 0.75rem;">Role</small>
+                    </div>
+                    <button class="btn-secondary" id="logoutBtn" style="margin-left: 10px; padding: 6px 10px;"><i class="fa-solid fa-sign-out-alt"></i></button>
+                </div>
+            </header>
+
+            <div class="content-area">
+                <!-- Dashboard View -->
+                <section id="dashboard-view" class="view-section active">
+                    <div class="filter-bar" id="dashboardFilterBar" style="display: none; margin-bottom: 20px;">
+                        <label for="dashboardTeacherFilter"><strong><i class="fa-solid fa-filter"></i> เลือกดูรายงาน:</strong></label>
+                        <select id="dashboardTeacherFilter" style="width: auto; display: inline-block; margin-left: 10px;">
+                            <option value="ALL">ภาพรวมทั้งหมด (ทุกคน)</option>
+                            <!-- Options added dynamically -->
+                        </select>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon"><i class="fa-solid fa-file-video"></i></div>
+                            <div class="stat-info">
+                                <h3>รวมการใช้สื่อ</h3>
+                                <p id="total-media-count">0 ครั้ง</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon" style="background: linear-gradient(135deg, #10B981, #059669);"><i class="fa-solid fa-calendar-check"></i></div>
+                            <div class="stat-info">
+                                <h3>บันทึกเดือนนี้</h3>
+                                <p id="monthly-media-count">0 ครั้ง</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="charts-container">
+                        <div class="chart-card">
+                            <h3>สัดส่วนประเภทสื่อที่ใช้</h3>
+                            <div style="height: 300px; width: 100%; display: flex; justify-content: center;">
+                                <canvas id="mediaTypeChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Form View -->
+                <section id="form-view" class="view-section">
+                    <div class="form-container">
+                        <h2>บันทึกข้อมูลการใช้สื่อ</h2>
+                        <form id="media-form">
+                            <div class="form-group row">
+                                <div class="col">
+                                    <label for="date">วันที่ใช้งาน <span class="required">*</span></label>
+                                    <input type="date" id="date" name="date" required>
+                                </div>
+                                <div class="col">
+                                    <label for="teacherName">ชื่อผู้สอน <span class="required">*</span></label>
+                                    <input type="text" id="teacherName" name="teacherName" required readonly style="background-color: #f3f4f6; cursor: not-allowed;">
+                                </div>
+                            </div>
+                            <div class="form-group row">
+                                <div class="col">
+                                    <label for="subject">วิชา <span class="required">*</span></label>
+                                    <input type="text" id="subject" name="subject" placeholder="เช่น คณิตศาสตร์" required>
+                                </div>
+                                <div class="col">
+                                    <label for="grade">ระดับชั้น <span class="required">*</span></label>
+                                    <select id="grade" name="grade" required>
+                                        <option value="">-- เลือกระดับชั้น --</option>
+                                        <option value="ป.1">ป.1</option>
+                                        <option value="ป.2">ป.2</option>
+                                        <option value="ป.3">ป.3</option>
+                                        <option value="ป.4">ป.4</option>
+                                        <option value="ป.5">ป.5</option>
+                                        <option value="ป.6">ป.6</option>
+                                        <option value="ม.1">ม.1</option>
+                                        <option value="ม.2">ม.2</option>
+                                        <option value="ม.3">ม.3</option>
+                                        <option value="ม.4">ม.4</option>
+                                        <option value="ม.5">ม.5</option>
+                                        <option value="ม.6">ม.6</option>
+                                        <option value="อื่นๆ">อื่นๆ</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="topic">เรื่อง / หัวข้อที่สอน <span class="required">*</span></label>
+                                <input type="text" id="topic" name="topic" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="mediaType">ประเภทสื่อ <span class="required">*</span></label>
+                                <select id="mediaType" name="mediaType" required>
+                                    <option value="">-- เลือกประเภทสื่อ --</option>
+                                    <option value="วิดีโอ (Video)">วิดีโอ (Video)</option>
+                                    <option value="สไลด์นำเสนอ (Presentation)">สไลด์นำเสนอ (Presentation)</option>
+                                    <option value="เกมการศึกษา (Educational Game)">เกมการศึกษา (Educational Game)</option>
+                                    <option value="ใบงาน/เอกสาร (Worksheet)">ใบงาน/เอกสาร (Worksheet)</option>
+                                    <option value="สื่อทำมือ (Physical Material)">สื่อทำมือ (Physical Material)</option>
+                                    <option value="แอปพลิเคชัน/เว็บไซต์ (App/Web)">แอปพลิเคชัน/เว็บไซต์ (App/Web)</option>
+                                    <option value="อื่นๆ">อื่นๆ</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mediaName">ชื่อสื่อ / รายละเอียดเพิ่มเติม</label>
+                                <textarea id="mediaName" name="mediaName" rows="3"></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="evidenceFile">รูปภาพหลักฐานการใช้งาน (ถ้ามี)</label>
+                                <div class="file-upload-wrapper">
+                                    <input type="file" id="evidenceFile" name="evidenceFile" accept="image/*">
+                                    <div class="upload-hint"><i class="fa-solid fa-cloud-arrow-up"></i> คลิกเลือก หรือลากไฟล์มาวาง (ไม่เกิน 5MB)</div>
+                                    <img id="imagePreview" src="" alt="Preview" style="display: none; max-height: 250px; margin: 15px auto 0; border-radius: 8px;">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary" id="submitBtn">
+                                <i class="fa-solid fa-paper-plane"></i> บันทึกข้อมูล
+                            </button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- History View -->
+                <section id="history-view" class="view-section">
+                    <div class="card table-card">
+                        <div class="table-header">
+                            <h2>ประวัติการใช้สื่อ</h2>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn-secondary" id="printPdfBtn" style="border-color: #EF4444; color: #EF4444;"><i class="fa-solid fa-file-pdf"></i> พิมพ์รายงาน (PDF)</button>
+                                <button class="btn-secondary" id="refreshBtn"><i class="fa-solid fa-rotate-right"></i> รีเฟรชข้อมูล</button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="historyTable">
+                                <thead>
+                                    <tr>
+                                        <th>วันที่</th>
+                                        <th>ผู้สอน</th>
+                                        <th>วิชา/ชั้น</th>
+                                        <th>เรื่อง</th>
+                                        <th>ประเภทสื่อ</th>
+                                        <th>หลักฐาน</th>
+                                        <th>จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="7" class="text-center"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดข้อมูล...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Users Management View -->
+                <section id="users-view" class="view-section">
+                    <div class="card table-card" style="margin-bottom: 24px;">
+                        <div class="table-header">
+                            <h2>รายชื่อผู้ใช้งานระบบ</h2>
+                            <button class="btn-primary" id="addNewUserBtn" style="width: auto; padding: 8px 16px;"><i class="fa-solid fa-user-plus"></i> เพิ่มผู้ใช้ใหม่</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="usersTable">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>รหัสผ่าน</th>
+                                        <th>ชื่อ-นามสกุล (ผู้สอน)</th>
+                                        <th>สิทธิ์ (Role)</th>
+                                        <th>จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="5" class="text-center">กำลังโหลดข้อมูล...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- User Form Modal -->
+    <div id="userModal" class="loader-overlay" style="display: none; align-items: center; background-color: rgba(0,0,0,0.5);">
+        <div class="form-container" style="width: 100%; max-width: 500px; margin: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                <h3 id="userModalTitle" style="color: var(--primary-color);">เพิ่มผู้ใช้งานใหม่</h3>
+                <i class="fa-solid fa-times" id="closeUserModal" style="cursor: pointer; font-size: 1.2rem;"></i>
+            </div>
+            <form id="userForm">
+                <input type="hidden" id="oldUsername">
+                <div class="form-group">
+                    <label>Username <span class="required">*</span></label>
+                    <input type="text" id="modalUsername" required>
+                </div>
+                <div class="form-group">
+                    <label>รหัสผ่าน <span class="required">*</span></label>
+                    <input type="text" id="modalPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>ชื่อ-นามสกุล (ผู้สอน) <span class="required">*</span></label>
+                    <input type="text" id="modalTeacherName" placeholder="เช่น นายใจดี เรียนสนุก" required>
+                </div>
+                <div class="form-group">
+                    <label>สิทธิ์การใช้งาน <span class="required">*</span></label>
+                    <select id="modalRole" required>
+                        <option value="Teacher">Teacher (ครูทั่วไป)</option>
+                        <option value="Admin">Admin (ผู้ดูแลระบบ)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-primary" id="saveUserBtn">บันทึกข้อมูล</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Full Screen Loader Overlay -->
+    <div id="loaderOverlay" class="loader-overlay" style="display: none;">
+        <div class="spinner"></div>
+        <p id="loaderText">กำลังประมวลผล...</p>
+    </div>
+
+    <!-- Single Item Print Template -->
+    <div id="printTemplate" style="display: none;">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h2 style="font-size: 24px; margin-bottom: 10px;">แบบรายงานการใช้สื่อการเรียนการสอน</h2>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 16px; line-height: 2;">
+            <tr>
+                <td style="width: 30%; font-weight: bold;">ชื่อผู้สอน:</td>
+                <td id="pt-teacher" style="border-bottom: 1px dotted #ccc;"></td>
+            </tr>
+            <tr>
+                <td style="font-weight: bold;">วันที่ใช้งาน:</td>
+                <td id="pt-date" style="border-bottom: 1px dotted #ccc;"></td>
+            </tr>
+            <tr>
+                <td style="font-weight: bold;">วิชา / ระดับชั้น:</td>
+                <td id="pt-subject" style="border-bottom: 1px dotted #ccc;"></td>
+            </tr>
+            <tr>
+                <td style="font-weight: bold;">เรื่อง / หัวข้อที่สอน:</td>
+                <td id="pt-topic" style="border-bottom: 1px dotted #ccc;"></td>
+            </tr>
+            <tr>
+                <td style="font-weight: bold;">ประเภทสื่อ:</td>
+                <td id="pt-type" style="border-bottom: 1px dotted #ccc;"></td>
+            </tr>
+            <tr>
+                <td style="font-weight: bold; vertical-align: top;">รายละเอียดเพิ่มเติม:</td>
+                <td id="pt-details" style="border-bottom: 1px dotted #ccc; min-height: 50px;"></td>
+            </tr>
+        </table>
+        <div style="margin-top: 30px; text-align: center;">
+            <p style="font-weight: bold; margin-bottom: 10px;">ภาพหลักฐานการใช้งาน</p>
+            <div style="min-height: 200px; border: 1px solid #ddd; padding: 10px; display: flex; justify-content: center; align-items: center;">
+                <img id="pt-image" src="" alt="Evidence" style="max-width: 100%; max-height: 400px; display: none;">
+                <p id="pt-no-image" style="color: #666; font-style: italic; display: none;">(ไม่มีรูปภาพประกอบ)</p>
+            </div>
+        </div>
+        <div style="margin-top: 80px; text-align: right; padding-right: 50px;">
+            <p>ลงชื่อ................................................ผู้รายงาน</p>
+            <p style="margin-top: 10px;">( <span id="pt-sign-name"></span> )</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
